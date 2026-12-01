@@ -78,14 +78,14 @@ jobs:
         with:
           path: installers
       - name: Create draft release for a manually pushed tag
-        if: github.event_name == 'push'
+        if: inputs.tag == ''
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG_NAME: ${{ github.ref_name }}
         run: gh release create "$TAG_NAME" installers/*/* --draft --verify-tag --title "Lineage Studio $TAG_NAME" --generate-notes --notes "Unsigned installers. macOS builds are ad-hoc signed, not notarized; Windows builds are unsigned."
       - name: Upload installers to the Release Please draft
-        if: github.event_name == 'workflow_call'
+        if: inputs.tag != ''
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
