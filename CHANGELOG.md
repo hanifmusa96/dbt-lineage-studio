@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.1](https://github.com/hanifmusa96/dbt-lineage-studio/compare/v1.1.0...v1.1.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* correct release workflow routing ([4e9be81](https://github.com/hanifmusa96/dbt-lineage-studio/commit/4e9be81ecbfd1445436cf5a22abe13d3f193eebc))
+* correct release workflow routing ([c17ed82](https://github.com/hanifmusa96/dbt-lineage-studio/commit/c17ed821b1c3366d47589bfa74968ac5da2dc4e7))
+
 ## [1.1.0](https://github.com/hanifmusa96/dbt-lineage-studio/compare/v1.0.0...v1.1.0) (2026-12-01)
 
 
