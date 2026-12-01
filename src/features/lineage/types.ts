@@ -12,5 +12,6 @@ export type ResourceNodeData = {
   expanded: Record<Direction, boolean>;
   onToggle: (id: string, direction: Direction) => void;
   ports: Port[];
+  search: string;
 };
 export type ResourceFlowNode = Node<ResourceNodeData, 'resource'>;

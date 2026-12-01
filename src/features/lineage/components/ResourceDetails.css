@@ -96,12 +96,25 @@
 }
 .source-view pre {
     overflow: auto;
+    max-height: 55vh;
     padding: 12px;
     border-radius: 7px;
     background: var(--chip-bg);
     border: 1px solid var(--control-border);
     color: var(--text-body);
     font-size: 11px;
+}
+.code-search {
+    padding: 12px 0 0;
+    border: 0;
+    flex-wrap: wrap;
+}
+.code-search label {
+    width: 100%;
+}
+.code-search input {
+    flex: 1;
+    width: 80px;
 }
 .details-description {
     font-size: 11px;

@@ -84,6 +84,8 @@ npm run build        # Type-check and build the frontend
 
 The app is organized by feature under [`src/features`](src/features), with shared components, styles, and types under `src/`. Tests are grouped by feature in [`src/testing`](src/testing). The Tauri desktop backend is in [`src-tauri`](src-tauri).
 
+Use **Find in visible nodes** to highlight node names or materializations in the current graph and navigate matches with the arrows or Enter (Shift+Enter for previous). Expand branches to search additional nodes, or use the explorer to find resources outside the current graph. The **Raw code** tab has its own search for the selected model's source, with matching text highlighted and navigable.
+
 For browser tests, install Chromium once with `npx playwright install chromium`.
 
 ## GitHub automation
