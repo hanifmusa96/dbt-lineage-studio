@@ -6,9 +6,10 @@ import {
   ReactFlow, useNodesState, useReactFlow, useUpdateNodeInternals,
 } from '@xyflow/react';
 import type { Edge, Node, NodeProps } from '@xyflow/react';
-import { GitBranch, Map as MapIcon, Maximize2, Network } from 'lucide-react';
+import { ChevronDown, ChevronUp, GitBranch, Map as MapIcon, Maximize2, Network } from 'lucide-react';
 import { layoutLineage } from '../utils/layout.ts';
 import { getNeighborhood } from '../utils/lineage.ts';
+import { findMatches, HighlightText } from '../utils/search.tsx';
 import { ResourceIcon } from '../../../components/ResourceIcon.tsx';
 import type { Direction, ResourceFlowNode } from '../types.ts';
 import type { LineageGraph, Neighborhood } from '../../../types/lineage.ts';
@@ -16,7 +17,9 @@ import type { Theme } from '../../theme/useTheme.ts';
 import './LineageCanvas.css';
 
 function ResourceNode({ id, data, selected }: NodeProps<ResourceFlowNode>) {
-  const { resource, isRoot, upstreamCount, downstreamCount, expanded, onToggle, ports } = data;
+  const { resource, isRoot, upstreamCount, downstreamCount, expanded, onToggle, ports, search } = data;
+  const matches = findMatches(resource.name, search);
+  const materializationMatches = findMatches(resource.materialization || '', search);
   const tooltipId = useId();
   const [tooltip, setTooltip] = useState<{ left: number; top: number; above: boolean } | null>(null);
   const updateNodeInternals = useUpdateNodeInternals();
@@ -50,7 +53,7 @@ function ResourceNode({ id, data, selected }: NodeProps<ResourceFlowNode>) {
     >{expanded[direction] ? '−' : '+'}</button>
   );
   return (
-    <div className={`graph-node ${selected ? 'node-selected' : ''} ${isRoot ? 'node-root' : ''}`}>
+    <div className={`graph-node ${selected ? 'node-selected' : ''} ${isRoot ? 'node-root' : ''} ${matches.length || materializationMatches.length ? 'node-search-match' : ''}`}>
       {ports.map((port) => <Handle key={port.id} id={port.id} type={port.type}
         position={port.type === 'target' ? Position.Left : Position.Right}
         style={{ top: port.y }} />)}
@@ -63,9 +66,9 @@ function ResourceNode({ id, data, selected }: NodeProps<ResourceFlowNode>) {
             onFocus={showTooltip} onBlur={() => setTooltip(null)}
             onPointerDown={() => setTooltip(null)}
             onKeyDown={(event) => { if (event.key === 'Escape') setTooltip(null); }}>
-            {resource.name}
+            <HighlightText text={resource.name} matches={matches} />
           </strong>
-          {resource.materialization && <span title={resource.materialization}>{resource.materialization}</span>}
+          {resource.materialization && <span title={resource.materialization}><HighlightText text={resource.materialization} matches={materializationMatches} /></span>}
         </div>
       </div>
       {control('downstream', downstreamCount)}
@@ -103,6 +106,7 @@ export function LineageCanvas({ graph, rootId, selectedId, setSelectedId, theme,
   const [exportError, setExportError] = useState('');
   const [layingOut, setLayingOut] = useState(false);
   const [showMinimap, setShowMinimap] = useState(true);
+  const [search, setSearch] = useState('');
   const [expanded, setExpanded] = useState(() => ({
     upstream: new Set([rootId]),
     downstream: new Set([rootId]),
@@ -120,6 +124,10 @@ export function LineageCanvas({ graph, rootId, selectedId, setSelectedId, theme,
   }, []);
   const { fitView, getNodes } = useReactFlow<ResourceFlowNode>();
   const neighborhood = useMemo(() => getNeighborhood(graph, rootId, expanded), [graph, rootId, expanded]);
+  const matchingIds = useMemo(() => nodes.filter(({ data }) =>
+    findMatches(data.resource.name, search).length || findMatches(data.resource.materialization || '', search).length,
+  ).map(({ id }) => id), [nodes, search]);
+  const displayedNodes = useMemo(() => nodes.map((node) => ({ ...node, data: { ...node.data, search } })), [nodes, search]);
   const readyToExport = !layingOut && !layoutError && neighborhood.ids.length > 0 &&
     nodes.length === neighborhood.ids.length && edges.length === neighborhood.edges.length &&
     neighborhood.ids.every((id) => nodes.some((node) => node.id === id)) &&
@@ -140,7 +148,7 @@ export function LineageCanvas({ graph, rootId, selectedId, setSelectedId, theme,
           resource: graph.resources[node.id], isRoot: node.id === rootId,
           upstreamCount: graph.parents[node.id].length, downstreamCount: graph.children[node.id].length,
           expanded: { upstream: expanded.upstream.has(node.id), downstream: expanded.downstream.has(node.id) },
-          onToggle: toggleBranch, ports: node.ports,
+          onToggle: toggleBranch, ports: node.ports, search: '',
         },
       })));
       setEdges(layout.edges.map(({ id, source, target, sourcePort, targetPort }) => ({
@@ -160,14 +168,33 @@ export function LineageCanvas({ graph, rootId, selectedId, setSelectedId, theme,
     setNodes((current) => current.map((node) => ({ ...node, selected: node.id === selectedId })));
   }, [selectedId, setNodes]);
 
+  function navigateMatch(direction: 1 | -1) {
+    if (!matchingIds.length) return;
+    const current = matchingIds.indexOf(selectedId);
+    const next = current === -1 ? (direction === 1 ? 0 : matchingIds.length - 1)
+      : (current + direction + matchingIds.length) % matchingIds.length;
+    const id = matchingIds[next];
+    setSelectedId(id);
+    void fitView({ nodes: [{ id }], padding: 0.5, maxZoom: 1.2, duration: 350 });
+  }
+
   return (
     <>
     <div className="graph-toolbar">
       <div className="graph-title"><span className="graph-icon"><GitBranch size={16} /></span><div><strong>Data lineage</strong><small>{rootId ? `Exploring ${graph.resources[rootId].name}` : 'Select a resource to explore'}</small></div></div>
       {renderExport({ neighborhood, getNodes, edges, canvasRef, ready: readyToExport, onError: setExportError })}
     </div>
+    <div className="lineage-search">
+      <label htmlFor="graph-search">Find in visible nodes</label>
+      <input id="graph-search" type="search" value={search} placeholder="Search nodes"
+        onChange={(event) => setSearch(event.target.value)}
+        onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); navigateMatch(event.shiftKey ? -1 : 1); } }} />
+      {search && <span aria-live="polite">{matchingIds.length} {matchingIds.length === 1 ? 'match' : 'matches'}</span>}
+      <button type="button" aria-label="Previous node match" title="Previous node match" disabled={!matchingIds.length} onClick={() => navigateMatch(-1)}><ChevronUp size={15} /></button>
+      <button type="button" aria-label="Next node match" title="Next node match" disabled={!matchingIds.length} onClick={() => navigateMatch(1)}><ChevronDown size={15} /></button>
+    </div>
     <div className="canvas" ref={canvasRef}>
-      <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange}
+      <ReactFlow nodes={displayedNodes} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange}
         onNodeClick={(_, node) => setSelectedId(node.id)} nodesConnectable={false}
         minZoom={0.05} maxZoom={1.8} colorMode={theme}>
         <Background variant={BackgroundVariant.Dots} gap={22} size={1.3} color={theme === 'dark' ? '#34445a' : '#dce2e9'} />

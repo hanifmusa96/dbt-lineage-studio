@@ -1,7 +1,8 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
-import { FileJson, Network, Table2, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, FileJson, Network, Table2, X } from 'lucide-react';
 import { ResourceIcon } from '../../../components/ResourceIcon.tsx';
+import { findMatches, HighlightText } from '../utils/search.tsx';
 import type { LineageGraph, Resource } from '../../../types/lineage.ts';
 import './ResourceDetails.css';
 
@@ -21,6 +22,9 @@ export function ResourceDetails({ resource, graph, rootId, readSource, onClose, 
   const tabsId = useId();
   const [width, setWidth] = useState(() => clampWidth(window.innerWidth > 900 && window.innerWidth <= 1250 ? 240 : 285));
   const [source, setSource] = useState<{ reader: NonNullable<typeof readSource>; resource: Resource; code?: string; error?: string } | null>(null);
+  const [codeSearch, setCodeSearch] = useState('');
+  const [matchIndex, setMatchIndex] = useState(0);
+  const codeView = useRef<HTMLPreElement>(null);
   const drag = useRef<{ x: number; width: number } | null>(null);
 
   useEffect(() => {
@@ -63,6 +67,20 @@ export function ResourceDetails({ resource, graph, rootId, readSource, onClose, 
   }
 
   const currentSource = source?.reader === readSource && source.resource === resource ? source : null;
+  const codeMatches = useMemo(() => findMatches(currentSource?.code || '', codeSearch), [currentSource?.code, codeSearch]);
+  const activeIndex = codeMatches.length ? matchIndex % codeMatches.length : 0;
+  useEffect(() => {
+    const container = codeView.current;
+    const match = container?.querySelector<HTMLElement>('[data-search-active="true"]');
+    if (!container || !match) return;
+    const containerRect = container.getBoundingClientRect();
+    const matchRect = match.getBoundingClientRect();
+    container.scrollBy({ top: matchRect.top - containerRect.top - container.clientHeight / 2,
+      left: matchRect.left - containerRect.left - container.clientWidth / 2 });
+  }, [activeIndex, codeSearch, currentSource?.code, tab]);
+  function navigateCode(direction: 1 | -1) {
+    if (codeMatches.length) setMatchIndex((activeIndex + direction + codeMatches.length) % codeMatches.length);
+  }
   return <div className="details-panel" style={{ width }}>
     <div className="details-resize" role="separator" aria-label="Resize resource details" aria-orientation="vertical"
       aria-controls="resource-details" aria-valuemin={MIN_WIDTH} aria-valuemax={maxWidth()} aria-valuenow={width}
@@ -93,7 +111,18 @@ export function ResourceDetails({ resource, graph, rootId, readSource, onClose, 
         {resource.type !== 'model' ? <p>Raw code is available for models only.</p>
           : !readSource ? <p>Select a dbt project folder in Import artifacts to view model source code.</p>
             : currentSource?.error ? <p role="alert">{currentSource.error}</p>
-              : currentSource?.code !== undefined ? <pre tabIndex={0}><code>{currentSource.code}</code></pre>
+              : currentSource?.code !== undefined ? <>
+                <div className="lineage-search code-search">
+                  <label htmlFor={`${tabsId}-code-search`}>Find in raw code</label>
+                  <input id={`${tabsId}-code-search`} type="search" value={codeSearch} placeholder="Search code"
+                    onChange={(event) => { setCodeSearch(event.target.value); setMatchIndex(0); }}
+                    onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); navigateCode(event.shiftKey ? -1 : 1); } }} />
+                  {codeSearch && <span aria-live="polite">{codeMatches.length ? activeIndex + 1 : 0} of {codeMatches.length}</span>}
+                  <button type="button" aria-label="Previous code match" title="Previous code match" disabled={!codeMatches.length} onClick={() => navigateCode(-1)}><ChevronUp size={15} /></button>
+                  <button type="button" aria-label="Next code match" title="Next code match" disabled={!codeMatches.length} onClick={() => navigateCode(1)}><ChevronDown size={15} /></button>
+                </div>
+                <pre ref={codeView} tabIndex={0}><code><HighlightText text={currentSource.code} matches={codeMatches} activeIndex={codeMatches.length ? activeIndex : undefined} /></code></pre>
+              </>
                 : <p>Loading source code…</p>}
       </div>}
     </aside>
