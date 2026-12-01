@@ -98,4 +98,6 @@ Release Please uses conventional commit messages on `main` to maintain a release
 
 After the release PR is merged, Release Please creates a tag and a draft GitHub Release with generated notes. The desktop workflow builds macOS Apple Silicon and Intel DMGs and a Windows x64 NSIS installer and attaches them to the draft. Enable **Allow GitHub Actions to create and approve pull requests** in repository settings; workflows on the bot-created PR may require approval before required checks run. Review the draft and installer builds before publishing.
 
+If the desktop workflow fails after the draft is created, run **Desktop release** manually from the Actions tab on `main`, supplying the existing draft's tag (for example, `v1.1.0`). This rebuilds and replaces its installers without publishing the release.
+
 Pushing a matching version tag manually also builds installers and creates a draft release with GitHub-generated notes. The tag must match the versions in `package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml`. macOS packages use ad-hoc signing and are **not notarized**; the Windows installer is unsigned. Public distribution requires platform signing and, for macOS, notarization credentials and additional setup.
