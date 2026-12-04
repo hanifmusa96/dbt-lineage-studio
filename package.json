@@ -33,7 +33,7 @@
     "@playwright/test": "^1.56.0",
     "@vitejs/plugin-react": "^5.1.1",
     "tsx": "^4.0.0",
-    "typescript": "^5.8.0",
+    "typescript": "^7.0.2",
     "vite": "^6.0.5"
   }
 }
