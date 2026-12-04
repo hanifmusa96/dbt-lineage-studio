@@ -19,7 +19,7 @@
     "@tauri-apps/api": "^2.0.0",
     "@tauri-apps/plugin-dialog": "^2.0.0",
     "@tauri-apps/plugin-fs": "^2.0.0",
-    "@xyflow/react": "^12.8.4",
+    "@xyflow/react": "^13.0.3",
     "elkjs": "^0.12.1",
     "lucide-react": "^1.79.0",
     "react": "^19.3.1",
