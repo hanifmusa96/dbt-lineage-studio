@@ -86,6 +86,56 @@ test('imports a manifest, renders lineage, and exports it', async ({ page }) => 
   expect(snapshot.edges).toEqual([{ source: 'model.example.staging', target: 'model.example.orders' }]);
 });
 
+test('optionally keeps the viewport when branches change', async ({ page }) => {
+  await page.route('**/api/artifacts/*', (route) => route.fulfill({ status: 404 }));
+  await page.goto('/');
+  await page.getByLabel('Manifest Required').setInputFiles({
+    name: 'manifest.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({
+      metadata: { project_name: 'example' },
+      nodes: {
+        'model.example.orders': {
+          resource_type: 'model', name: 'orders', package_name: 'example',
+          depends_on: { nodes: ['model.example.staging'] },
+        },
+        'model.example.staging': {
+          resource_type: 'model', name: 'staging', package_name: 'example',
+        },
+      },
+    })),
+  });
+  await page.getByRole('button', { name: 'Explore lineage' }).click();
+  await expect(page.locator('.graph-node')).toHaveCount(2);
+  const autoFit = page.getByLabel('Auto-fit on expand/collapse');
+  await expect(autoFit).toBeChecked();
+  await page.waitForTimeout(500);
+  await autoFit.uncheck();
+  await page.getByRole('button', { name: 'zoom out' }).click();
+  await page.waitForTimeout(500);
+  const viewport = page.locator('.react-flow__viewport');
+  const originalTransform = await viewport.evaluate((element) => getComputedStyle(element).transform);
+
+  await page.getByRole('button', { name: 'Collapse upstream of orders' }).click();
+  await expect(page.locator('.graph-node')).toHaveCount(1);
+  await page.waitForTimeout(500);
+  await expect(viewport).toHaveCSS('transform', originalTransform);
+  await page.getByRole('button', { name: 'Expand upstream of orders' }).click();
+  await expect(page.locator('.graph-node')).toHaveCount(2);
+  await page.waitForTimeout(500);
+  await expect(viewport).toHaveCSS('transform', originalTransform);
+
+  await autoFit.check();
+  await page.getByRole('button', { name: 'Collapse upstream of orders' }).click();
+  await expect(page.locator('.graph-node')).toHaveCount(1);
+  await expect.poll(() => viewport.evaluate((element) => getComputedStyle(element).transform)).not.toBe(originalTransform);
+
+  await autoFit.uncheck();
+  await page.locator('.resource-item').filter({ hasText: 'staging' }).click();
+  await expect(autoFit).not.toBeChecked();
+  await expect(page.locator('.graph-node')).toHaveCount(2);
+});
+
 test('finds and navigates visible nodes and raw code matches', async ({ page }, testInfo) => {
   const project = testInfo.outputPath('example');
   await mkdir(join(project, 'target'), { recursive: true });

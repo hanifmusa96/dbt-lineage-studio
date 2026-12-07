@@ -66,6 +66,8 @@ The preview server also supports local artifact auto-loading. Development and pr
 
 Drag the left edge of the details panel to resize it, or focus the edge and use the arrow keys. Exports include visible nodes outside the viewport but exclude folded branches. Graphs are limited to 100 nodes; focus another resource to explore further. Exports indicate when the graph is truncated.
 
+Disable **Auto-fit on expand/collapse** to keep the current viewport when folding or expanding branches. The graph can still be fitted manually using **Fit graph**.
+
 ## Notes and limitations
 
 - Connections represent dbt **resource dependencies**, not verified column-level lineage. Tests are excluded from the graph.
