@@ -26,6 +26,7 @@ export function App() {
   const { graph, project } = artifacts;
   const explorer = useResourceSearch(graph);
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth > 600);
+  const [autoFitBranches, setAutoFitBranches] = useState(true);
 
   const selected = graph?.resources[view.selectedId];
   const projectName = graph?.metadata.project_name;
@@ -46,6 +47,7 @@ export function App() {
           {graph
             ? <ReactFlowProvider key={view.graphVersion}>
               <LineageCanvas graph={graph} rootId={view.rootId} selectedId={view.selectedId} setSelectedId={view.setSelectedId} theme={theme}
+                autoFitBranches={autoFitBranches} setAutoFitBranches={setAutoFitBranches}
                 renderExport={(context) => <ExportControls {...context} graph={graph} rootId={view.rootId} theme={theme} />} />
             </ReactFlowProvider>
             : <LineagePlaceholder status={artifacts.status} error={artifacts.error} onImport={artifacts.showImportDialog} />}

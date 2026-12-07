@@ -89,8 +89,9 @@ const minimapNodeColor = (node: ResourceFlowNode) => {
   return colors[node.data.resource.type] || '#a3a8c1';
 };
 
-export function LineageCanvas({ graph, rootId, selectedId, setSelectedId, theme, renderExport }: {
+export function LineageCanvas({ graph, rootId, selectedId, setSelectedId, theme, autoFitBranches, setAutoFitBranches, renderExport }: {
   graph: LineageGraph; rootId: string; selectedId: string; setSelectedId: Dispatch<SetStateAction<string>>; theme: Theme;
+  autoFitBranches: boolean; setAutoFitBranches: Dispatch<SetStateAction<boolean>>;
   renderExport: (context: {
     neighborhood: Neighborhood;
     getNodes: () => Pick<Node, 'id' | 'position' | 'measured'>[];
@@ -112,8 +113,11 @@ export function LineageCanvas({ graph, rootId, selectedId, setSelectedId, theme,
     downstream: new Set([rootId]),
   }));
   const selectedRef = useRef(selectedId);
+  const autoFitBranchesRef = useRef(autoFitBranches);
+  const hasFittedInitialLayout = useRef(false);
   const canvasRef = useRef<HTMLDivElement>(null);
   selectedRef.current = selectedId;
+  autoFitBranchesRef.current = autoFitBranches;
   const toggleBranch = useCallback((id: string, direction: Direction) => {
     setExpanded((current) => {
       const branch = new Set(current[direction]);
@@ -135,6 +139,7 @@ export function LineageCanvas({ graph, rootId, selectedId, setSelectedId, theme,
 
   useEffect(() => {
     let active = true;
+    let fitFrame: number | undefined;
     if (!rootId) { setNodes([]); setEdges([]); return; }
     setLayingOut(true);
     setLayoutError('');
@@ -157,11 +162,19 @@ export function LineageCanvas({ graph, rootId, selectedId, setSelectedId, theme,
         style: { stroke: '#7d8fa8', strokeWidth: 1.8 },
       })));
       setLayingOut(false);
-      requestAnimationFrame(() => fitView({ padding: 0.22, maxZoom: 1, duration: 350 }));
+      fitFrame = requestAnimationFrame(() => {
+        if (!hasFittedInitialLayout.current || autoFitBranchesRef.current) {
+          hasFittedInitialLayout.current = true;
+          void fitView({ padding: 0.22, maxZoom: 1, duration: 350 });
+        }
+      });
     }).catch((error: unknown) => {
       if (active) { setLayoutError(`Could not lay out the graph: ${error instanceof Error ? error.message : String(error)}`); setLayingOut(false); }
     });
-    return () => { active = false; };
+    return () => {
+      active = false;
+      if (fitFrame !== undefined) cancelAnimationFrame(fitFrame);
+    };
   }, [graph, rootId, neighborhood, expanded, setNodes, fitView, toggleBranch]);
 
   useEffect(() => {
@@ -192,6 +205,8 @@ export function LineageCanvas({ graph, rootId, selectedId, setSelectedId, theme,
       {search && <span aria-live="polite">{matchingIds.length} {matchingIds.length === 1 ? 'match' : 'matches'}</span>}
       <button type="button" aria-label="Previous node match" title="Previous node match" disabled={!matchingIds.length} onClick={() => navigateMatch(-1)}><ChevronUp size={15} /></button>
       <button type="button" aria-label="Next node match" title="Next node match" disabled={!matchingIds.length} onClick={() => navigateMatch(1)}><ChevronDown size={15} /></button>
+      <label className="auto-fit-option"><input type="checkbox" checked={autoFitBranches}
+        onChange={(event) => setAutoFitBranches(event.target.checked)} /> Auto-fit on expand/collapse</label>
     </div>
     <div className="canvas" ref={canvasRef}>
       <ReactFlow nodes={displayedNodes} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange}

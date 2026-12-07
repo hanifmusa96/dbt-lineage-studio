@@ -60,7 +60,7 @@
 .lineage-search label {
     font-weight: 700;
 }
-.lineage-search input {
+.lineage-search input[type="search"] {
     min-width: 0;
     width: 180px;
     padding: 6px 8px;
@@ -68,6 +68,16 @@
     border-radius: 6px;
     background: var(--control-bg);
     color: var(--text-body);
+}
+.lineage-search .auto-fit-option {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-left: auto;
+    white-space: nowrap;
+}
+.auto-fit-option input {
+    margin: 0;
 }
 .lineage-search span {
     white-space: nowrap;
